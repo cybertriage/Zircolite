@@ -125,7 +125,10 @@ lands in the column.
 conversion, an explicit pipeline, or a ruleset holding a correlation plan or a keyword rule,
 which run through the backend's runtime. Sigma YAML is parsed once with the safe C loader (the
 Python one without LibYAML) and passed to `SigmaCollection.from_dicts`, so every file
-merges before filters and cross-file references resolve.
+merges before filters and cross-file references resolve. pySigma refuses a rule there if RE2
+can't read one of its patterns, and a rule matches nothing if Python's `re` can't.
+`portable_regex` first rewrites the two forms of PCRE that only one of them reads: `(?x)`,
+for a pattern with blanks and comments, and characters by number, as in `\x{2028}`.
 
 **Analysis cache.** Normalising, scanning and planning the prefilter for each statement
 share one lexing pass. The command line keeps the results in the user's cache directory
