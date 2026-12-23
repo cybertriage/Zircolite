@@ -171,12 +171,44 @@ detection:
     condition: selection
 level: high
 ---
+title: Quote behind two encodings
+logsource: {category: webserver}
+detection:
+    selection: {IISDecodedURI|contains: "=1' OR "}
+    condition: selection
+level: high
+---
+title: Config file under another name
+logsource: {category: webserver}
+detection:
+    selection: {IISCanonicalPath: /shop/web.config}
+    condition: selection
+level: high
+---
 title: Anonymous request from the shop's network
 logsource: {category: webserver}
 detection:
-    selection: {cs-username: null, c-ip|cidr: 198.51.100.0/24, sc-status: 200}
+    selection: {cs-username: null, c-ip|cidr: 198.51.100.0/24, IISLogType: IIS}
     condition: selection
 level: low
+---
+title: Traversal that never reached IIS
+logsource: {category: webserver}
+detection:
+    selection: {IISLogType: HTTPERR, IISDecodedPath|contains: '..\\', cs-uri-query: x=1}
+    condition: selection
+level: medium
+---
+title: Quote and a condition, in a pattern with comments
+logsource: {category: webserver}
+detection:
+    selection:
+        IISDecodedURI|re: |
+            (?ix)
+            ['\\x{2019}]   # a straight or a typographic quote
+            \\s+ or \\s
+    condition: selection
+level: high
 ---
 title: Two encodings, looked for in the whole row
 logsource: {category: webserver}
@@ -187,7 +219,11 @@ level: high
 """
     HITS: ClassVar[dict] = {
         "Scanner that made the server fail": [("iis_sample.log", 6)],
+        "Quote behind two encodings": [("iis_sample.log", 6)],
+        "Config file under another name": [("iis_sample.log", 7)],
         "Anonymous request from the shop's network": [("iis_sample.log", 5), ("iis_sample.log", 13)],
+        "Traversal that never reached IIS": [("httperr_sample.log", 5)],
+        "Quote and a condition, in a pattern with comments": [("iis_sample.log", 6)],
         "Two encodings, looked for in the whole row": [("iis_sample.log", 6)],
     }
 

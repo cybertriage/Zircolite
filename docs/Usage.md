@@ -599,12 +599,29 @@ the `#Fields:` line above it names:
   absent field.
 - `timestamp` is the date and the time in one field, in UTC. To filter by time, add
   `--timefield timestamp` to `--w3c-input`; detection sets it by itself.
-- `c-uri` is the path and the query as logged, joined by `?`, and `LineNumber` is the line of
-  the row in its file.
+- `LineNumber` is the line of the row in its file, and `IISLogType` is `IIS` or `HTTPERR`.
 - The text is UTF-8, and bytes that are not UTF-8 are read as Windows-1252. `-LE` names
   another code page.
 - A row with more or fewer values than there are columns is skipped, and the file counts as
   read in part.
+
+One file can be requested under many spellings. These fields undo them, under the names that
+the [IIS Sigma rules](https://github.com/Yamato-Security/iis-sigma-rules) use:
+
+| Field | Contents |
+|-------|----------|
+| `c-uri` | The path and the query as logged, joined by `?` |
+| `IISDecodedURI`, `IISDecodedPath` | `c-uri` and the path, with `%27`, `%2527` and `%u0027` decoded and `+` as a space |
+| `IISCanonicalPath` | The decoded path in lower case, without what Windows and ASP.NET ignore: session IDs, `;` parameters, `::$DATA`, repeated slashes, and dots or spaces after a name |
+| `IISRecoveredPath` | The decoded path, if its UTF-8 was taken for Windows-1252 |
+| `IISAnsiControlPath` | The decoded path, if it has the byte 0x85, read as the line end U+0085 |
+
+Four of those rules also need `IISUsernameDash` or `IISLogScope`. The reader doesn't add
+these fields, so the four never match.
+
+A `%00` stays in the decoded fields as the character NUL, which some rules look for.
+SQLite reads text only up to there for `contains` and `endswith`, so test these fields with
+`re`.
 
 ### Compressed and archived logs
 

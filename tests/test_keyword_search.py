@@ -140,7 +140,7 @@ level: high
 
 
 def test_a_w3c_row_is_searched_as_it_was_logged(field_mappings_file, default_args_config, test_logger, tmp_path):
-    """Not the fields made from it."""
+    """Not the fields made from it, in which a NUL would hide the rest from LIKE."""
     path = tmp_path / "u_ex240115.log"
     path.write_bytes(b"#Fields: cs-uri-stem cs-uri-query\n/caf\xe9%00 id=%27Needle\n")
     core = ZircoliteCore(field_mappings_file, ProcessingConfig(fulltext_capture=True), logger=test_logger)

@@ -649,7 +649,7 @@ All the logic lives in the `zircolite/` package. `zircolite.py` is a shim that c
 | `timeline.py`, `timeline_events.py` | Timeline presentation, event-to-rule joins, sorted runs and chronological export |
 | `formats.py` | Input format registry: flag, YAML value, extension, encoding, reader |
 | `extractor.py` | `EvtxExtractor`: log line or XML element → event dict |
-| `w3c.py` | Row of an IIS or HTTP.sys log → event dict |
+| `w3c.py` | Row of an IIS or HTTP.sys log → event dict, with the request's URL decoded |
 | `evtx_slices.py` | Slices of large EVTX files: the plan, the slice reader (see [Slices](#slices-of-large-evtx-files)) |
 | `config.py` | Dataclasses passed to the engine (`ProcessingConfig`, `ExtractorConfig`, …) |
 | `attack.py` | MITRE ATT&CK technique and tactic IDs from Sigma tags |
