@@ -17,6 +17,7 @@ Supported detections:
 - ECS/Elastic format JSON
 - EVTXtract output
 - CSV log files
+- W3C extended logs (IIS, HTTP.sys)
 - Generic JSON/JSONL
 """
 
@@ -176,13 +177,13 @@ class DetectionResult:
     """Result of automatic log type detection."""
 
     # Processing format for Zircolite ('evtx', 'json', 'json_array', 'xml',
-    # 'sysmon_linux', 'auditd', 'csv', 'evtxtract')
+    # 'sysmon_linux', 'auditd', 'csv', 'evtxtract', 'w3c')
     input_type: str
 
     # More specific log source identifier
     # ('windows_evtx', 'windows_evtx_json', 'windows_evtx_xml',
     #  'sysmon_windows', 'sysmon_linux', 'auditd', 'ecs_elastic',
-    #  'generic_json', 'generic_csv', 'evtxtract')
+    #  'generic_json', 'generic_csv', 'evtxtract', 'w3c')
     log_source: str
 
     # Detection confidence: 'high', 'medium', 'low'
@@ -812,7 +813,7 @@ class LogTypeDetector:
                 return evtxtract
             return self._check_xml(sample_text)
 
-        # Plain-text formats: auditd, sysmon-linux, evtxtract, CSV
+        # Plain-text formats: auditd, sysmon-linux, evtxtract, W3C, CSV
         auditd = self._check_auditd(sample_lines)
         if auditd:
             return auditd
@@ -824,6 +825,10 @@ class LogTypeDetector:
         evtxtract = self._check_evtxtract(sample_text)
         if evtxtract:
             return evtxtract
+
+        w3c = self._check_w3c(sample_lines)
+        if w3c:
+            return w3c
 
         csv_result = self._check_csv(sample_lines, ext)
         if csv_result:
@@ -1210,6 +1215,22 @@ class LogTypeDetector:
                 else " (no timestamp field detected)"
             ),
             metadata={"sample_keys": list(event.keys())[:20]},
+        )
+
+    def _check_w3c(self, lines: list[str]) -> DetectionResult | None:
+        """Check for the line that names the columns of a W3C extended log."""
+        # Zeek logs have a "#fields" line, in lower case and without the colon
+        columns = next((ln for ln in lines if ln.startswith("#Fields:")), None)
+        if columns is None:
+            return None
+        return DetectionResult(
+            input_type="w3c",
+            log_source="w3c",
+            confidence="high",
+            timestamp_field="timestamp",
+            timestamp_field_is_raw=True,
+            details="W3C extended log format detected",
+            metadata={"columns": columns.split()[1:]},
         )
 
     def _check_csv(self, lines: list[str], ext: str) -> DetectionResult | None:

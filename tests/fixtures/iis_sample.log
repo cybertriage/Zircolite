@@ -1,0 +1,13 @@
+#Software: Microsoft Internet Information Services 10.0
+#Version: 1.0
+#Date: 2024-01-15 10:00:00
+#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) cs(Referer) sc-status sc-substatus sc-win32-status time-taken
+2024-01-15 10:00:01 192.0.2.10 GET / - 443 - 198.51.100.7 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64) - 200 0 0 15
+2024-01-15 10:00:05 192.0.2.10 GET /products.aspx id=1%2527+OR+1=1-- 443 - 203.0.113.5 sqlmap/1.7+(https://sqlmap.org) - 500 0 0 31
+2024-01-15 10:00:09 192.0.2.10 GET /Shop/(S(x1y2))/Web.Config::$DATA - 443 - 203.0.113.5 curl/8.4.0 - 404 7 2 2
+2024-01-15 10:00:12 192.0.2.10 POST /orders/new.aspx - 443 CORP\alice 198.51.100.7 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64) https://shop.example.com/ 302 0 0 46
+#Software: Microsoft Internet Information Services 10.0
+#Version: 1.0
+#Date: 2024-01-15 11:00:00
+#Fields: date time cs-method cs-uri-stem c-ip sc-status
+2024-01-15 11:00:03 GET /café.html 198.51.100.7 200

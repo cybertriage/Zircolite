@@ -486,6 +486,7 @@ _FORMAT_NOTES: dict[str, str] = {
     "sysmon_linux": "Sysmon for Linux (syslog header plus XML)",
     "auditd": "Linux auditd logs",
     "evtxtract": "EVTXtract recovery output",
+    "w3c": "W3C extended logs of IIS and HTTP.sys",
     "sqlite": "a database saved by a previous run (same as --db-input)",
 }
 
@@ -549,7 +550,7 @@ input:
   avoid: null  # Example: ["backup", "old"]
 
   # Encoding for the formats read as text (Sysmon for Linux, Auditd,
-  # EVTXtract, CSV). null uses the per-format default. XML always uses the
+  # EVTXtract, CSV, W3C). null uses the per-format default. XML always uses the
   # encoding declared in the document, and JSON is always read as UTF-8.
   encoding: null  # Example: ISO-8859-1
 

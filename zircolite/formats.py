@@ -118,6 +118,15 @@ INPUT_FORMATS: tuple[InputFormat, ...] = (
         default_encoding="utf-8",
     ),
     InputFormat(
+        name="w3c",
+        args_flag="w3c_input",
+        yaml_format="w3c",
+        default_extension="log",
+        stream_method="stream_w3c_events",
+        default_encoding="utf-8-sig",
+        windows_event_semantics=False,
+    ),
+    InputFormat(
         name="evtx",
         args_flag="evtx_input",
         yaml_format="evtx",
@@ -155,7 +164,7 @@ class ExtensionFallback:
 
 
 # Deliberately not derived from `default_extension`: that mapping is
-# format -> extension and its inverse is not a function. Three formats glob
+# format -> extension and its inverse is not a function. Four formats glob
 # ".log" and two glob ".json", so this table records which one a blind guess
 # picks, and is only ever consulted after content analysis has given up.
 EXTENSION_FALLBACKS: Mapping[str, ExtensionFallback] = {
@@ -168,9 +177,9 @@ EXTENSION_FALLBACKS: Mapping[str, ExtensionFallback] = {
     ".json": ExtensionFallback("json", "generic_json"),
     ".jsonl": ExtensionFallback("json", "generic_json"),
     ".ndjson": ExtensionFallback("json", "generic_json"),
-    # Shared by sysmon_linux, auditd and evtxtract. Reaching here means none of
-    # their content markers were found, so a readable text format is the least
-    # bad answer.
+    # Shared by sysmon_linux, auditd, evtxtract and w3c. Reaching here means
+    # none of their content markers were found, so a readable text format is the
+    # least bad answer.
     ".log": ExtensionFallback("json", "generic_json"),
 }
 

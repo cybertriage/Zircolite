@@ -68,7 +68,7 @@ Forgejo ignores `.github/workflows/` entirely whenever `.forgejo/` is present.
 ### Test fixtures are tracked
 
 `tests/fixtures/` contains tracked sample logs (EVTX, auditd, Sysmon for Linux,
-EVTXtract, XML, JSON). Tests must fail if a required fixture is missing.
+EVTXtract, IIS, XML, JSON). Tests must fail if a required fixture is missing.
 The directory is exempt from the `*.evtx` and `*.log` ignore rules for user data.
 
 ## Linting and types

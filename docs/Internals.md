@@ -649,6 +649,7 @@ All the logic lives in the `zircolite/` package. `zircolite.py` is a shim that c
 | `timeline.py`, `timeline_events.py` | Timeline presentation, event-to-rule joins, sorted runs and chronological export |
 | `formats.py` | Input format registry: flag, YAML value, extension, encoding, reader |
 | `extractor.py` | `EvtxExtractor`: log line or XML element → event dict |
+| `w3c.py` | Row of an IIS or HTTP.sys log → event dict |
 | `evtx_slices.py` | Slices of large EVTX files: the plan, the slice reader (see [Slices](#slices-of-large-evtx-files)) |
 | `config.py` | Dataclasses passed to the engine (`ProcessingConfig`, `ExtractorConfig`, …) |
 | `attack.py` | MITRE ATT&CK technique and tactic IDs from Sigma tags |
@@ -821,7 +822,8 @@ Keyword rules from pySigma's SQLite backend search a `_sigma_fulltext` column ho
 backend's `source-values-v1` text: every decoded scalar of the source event, dictionaries in
 key order, one value per line. `source_values`, compiled with the flattening
 kernel, builds it in `StreamingEventProcessor._flatten_event` before the event is flattened,
-and only when a loaded rule or correlation plan carries `fulltext` requirements. Every value
+and only when a loaded rule or correlation plan carries `fulltext` requirements. The source
+of a W3C event is its row, not the fields that the reader makes from it. Every value
 is then held twice, so ingestion slows and the database grows while keyword rules are
 loaded.
 
