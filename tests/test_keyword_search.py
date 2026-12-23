@@ -139,6 +139,19 @@ level: high
         core.close()
 
 
+def test_a_w3c_row_is_searched_as_it_was_logged(field_mappings_file, default_args_config, test_logger, tmp_path):
+    """Not the fields made from it, in which a NUL would hide the rest from LIKE."""
+    path = tmp_path / "u_ex240115.log"
+    path.write_bytes(b"#Fields: cs-uri-stem cs-uri-query\n/caf\xe9%00 id=%27Needle\n")
+    core = ZircoliteCore(field_mappings_file, ProcessingConfig(fulltext_capture=True), logger=test_logger)
+    try:
+        core.run_streaming([path], input_type="w3c", args_config=default_args_config)
+        assert core.db_connection.execute("SELECT _sigma_fulltext FROM logs").fetchall() == [("/café%00 id=%27Needle",)]
+        assert core.execute_rule(_rule("SELECT * FROM logs WHERE _sigma_fulltext LIKE '%Needle%'"))["count"] == 1
+    finally:
+        core.close()
+
+
 def test_saved_database_and_missing_coverage(field_mappings_file, test_logger, tmp_path):
     saved = tmp_path / "events.db"
     source = ZircoliteCore(field_mappings_file, ProcessingConfig(fulltext_capture=True), logger=test_logger)

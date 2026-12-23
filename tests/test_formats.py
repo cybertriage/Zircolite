@@ -48,6 +48,7 @@ ALL_FLAGS = (
     "auditd_input",
     "csv_input",
     "evtxtract_input",
+    "w3c_input",
 )
 
 
@@ -79,6 +80,7 @@ PARITY_TABLE = [
     ("auditd_input", "auditd", True, "log", "auditd"),
     ("csv_input", "csv", True, "csv", "csv"),
     ("evtxtract_input", "evtxtract", True, "log", "evtxtract"),
+    ("w3c_input", "w3c", True, "log", "w3c"),
 ]
 
 # The rows that actually carry a CLI flag. EVTX is the implicit default and has
@@ -214,12 +216,13 @@ class TestRegistryInvariants:
             "auditd_input",
             "csv_input",
             "evtxtract_input",
+            "w3c_input",
             "evtx_input",
         )
 
     def test_non_windows_inputs(self):
         assert frozenset(
-            {"auditd_input", "sysmon_linux_input"}
+            {"auditd_input", "sysmon_linux_input", "w3c_input"}
         ) == NON_WINDOWS_INPUT_FLAGS
 
     def test_evtx_is_the_only_implicit_format(self):
@@ -332,7 +335,7 @@ class TestCreateExtractor:
         assert extractor is not None
         assert extractor.encoding == expected_encoding
 
-    @pytest.mark.parametrize("input_type", ["evtx", "json", "json_array", "csv", "sqlite", "bogus"])
+    @pytest.mark.parametrize("input_type", ["evtx", "json", "json_array", "csv", "w3c", "sqlite", "bogus"])
     def test_formats_without_extractor(self, input_type, test_logger):
         args = make_args(logs_encoding=None)
         assert create_extractor(args, test_logger, input_type) is None
@@ -362,7 +365,7 @@ class TestExtensionFallbacks:
 
         Catches drift such as changing a format's default_extension without
         updating this table. Extensions claimed by several formats (".log" by
-        three, ".json" by two) are judgement calls documented next to the
+        four, ".json" by two) are judgement calls documented next to the
         table, and aliases are claimed by none.
         """
         for ext, fallback in EXTENSION_FALLBACKS.items():
@@ -379,7 +382,7 @@ class TestExtensionFallbacks:
             )
 
     def test_ambiguous_extensions_are_documented_judgement_calls(self):
-        """.log is claimed by three formats and guesses none of them.
+        """.log is claimed by four formats and guesses none of them.
 
         Reaching the fallback means none of their content markers were found,
         so a readable text format is the least-bad answer.

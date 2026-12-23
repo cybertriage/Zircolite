@@ -81,6 +81,42 @@ def _fold_metadata(doc: Any) -> Any:
     return {key: fold_breaks(value) if key in _METADATA_FIELDS else value for key, value in doc.items()}
 
 
+# The patterns of Sigma rules are PCRE, and two engines have to accept them. RE2, with
+# which pySigma checks them, lacks (?x), the option to spread a pattern over lines with
+# comments. Python's re lacks characters given by their number, as in \x{2028}.
+_SPREAD_OUT = re.compile(r"\(\?([a-z]*)x([a-z]*)\)")
+# An escape or a character class, which (?x) leaves alone, or what it ignores
+_SPREAD_OUT_PART = re.compile(r"(\\.|\[\^?\]?(?:\\.|[^\]\\])*\])|\s+|#[^\n]*", re.ASCII | re.DOTALL)
+_ESCAPE = re.compile(r"\\(?:x\{([0-9A-Fa-f]+)\}|.)")
+
+
+def portable_regex(pattern: str) -> str:
+    """``pattern`` with the same meaning, in a form that RE2 and Python both read."""
+    spread_out = _SPREAD_OUT.match(pattern)
+    if spread_out:
+        options = spread_out[1] + spread_out[2]
+        pattern = (f"(?{options})" if options else "") + _SPREAD_OUT_PART.sub(
+            lambda part: part[1] or "", pattern[spread_out.end():]
+        )
+
+    def by_number(escape: re.Match[str]) -> str:
+        if escape[1] is None:
+            return escape[0]
+        code = int(escape[1], 16)
+        return f"\\x{code:02x}" if code < 0x100 else chr(code)
+
+    return _ESCAPE.sub(by_number, pattern)
+
+
+def _portable_patterns(node: Any, is_regex: bool = False) -> Any:
+    """A copy of a Sigma document whose regular expressions are portable."""
+    if isinstance(node, dict):
+        return {key: _portable_patterns(value, "re" in str(key).split("|")[1:]) for key, value in node.items()}
+    if isinstance(node, list):
+        return [_portable_patterns(item, is_regex) for item in node]
+    return portable_regex(node) if is_regex and isinstance(node, str) else node
+
+
 def _is_sigma_document(doc: Any) -> bool:
     if not isinstance(doc, dict):
         return False
@@ -836,7 +872,8 @@ class RulesetHandler:
                     # from_yaml uses PyYAML's Python loader; reuse the documents
                     # already checked above, parsed with our safe C-loader fallback.
                     documents.append(SigmaCollection.from_dicts(
-                        [_fold_metadata(doc) for doc in docs], source=SigmaRuleLocation(file),
+                        [_portable_patterns(_fold_metadata(doc)) for doc in docs],
+                        source=SigmaRuleLocation(file),
                         collect_filters=True, resolve_references=False,
                     ))
                 except Exception as e:

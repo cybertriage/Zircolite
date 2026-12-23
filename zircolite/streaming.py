@@ -43,6 +43,7 @@ from RestrictedPython import compile_restricted, limited_builtins, safe_builtins
 from RestrictedPython.Eval import default_guarded_getiter
 from RestrictedPython.Guards import guarded_iter_unpack_sequence, safer_getattr
 
+from . import w3c
 from .config import ProcessingConfig
 from .console import literal
 from .evtx_slices import EvtxSlice, SliceReader
@@ -1059,9 +1060,9 @@ class StreamingEventProcessor:
                 self.enabled_transforms_set = frozenset(all_aliases)
                 # Also ensure transforms engine is on
                 self.transforms_enabled = True
-                # "All" means all: no shipped transform lists xml_input or
-                # csv_input in its source_condition, so honouring that gate here
-                # would make the flag a no-op for those formats.
+                # "All" means all: no shipped transform lists xml_input, csv_input
+                # or w3c_input in its source_condition, so honouring that gate
+                # here would make the flag a no-op for those formats.
                 self._ignore_source_condition = True
             elif getattr(self.args_config, "transform_categories", None):
                 # Enable transforms belonging to the requested categories
@@ -1461,10 +1462,13 @@ class StreamingEventProcessor:
                 )
             return param
 
-    def _flatten_event(self, event_dict: dict, filename: str) -> dict | None:
+    def _flatten_event(self, event_dict: dict, filename: str, source: Any = None) -> dict | None:
         # Keyword search reads the source values, before mapping, exclusions
-        # and transforms change them.
-        text = self._source_values(event_dict) if self.fulltext_capture else None
+        # and transforms change them. A reader that adds fields of its own to
+        # the event passes what was logged as ``source``.
+        text = None
+        if self.fulltext_capture:
+            text = self._source_values(event_dict if source is None else source)
         flat = self._flatten_impl(self, event_dict, filename)
         if flat is not None and text is not None:
             reserved = [key for key in flat if key.lower() == FIELD]
@@ -1789,6 +1793,12 @@ class StreamingEventProcessor:
             log_file, extractor, extractor.auditd_line_to_json, "Auditd"
         )
 
+    def _text_encoding(self) -> str | None:
+        """``--logs-encoding``, or the encoding of the format the run reads."""
+        return getattr(
+            self.args_config, "logs_encoding", None
+        ) or format_from_args(self.args_config).default_encoding
+
     @marks_degraded("CSV")
     def stream_csv_events(self, csv_file: str) -> Generator[dict, None, None]:
         """
@@ -1801,12 +1811,9 @@ class StreamingEventProcessor:
         filename = os.path.basename(csv_file)
         flatten = self._flatten_event  # Local reference
         should_process = self._should_process_event  # Local reference
-        encoding = getattr(
-            self.args_config, "logs_encoding", None
-        ) or format_from_args(self.args_config).default_encoding
 
         with open_maybe_compressed(
-            csv_file, "rt", encoding=encoding, password=self.archive_password
+            csv_file, "rt", encoding=self._text_encoding(), password=self.archive_password
         ) as f:
             self._track_input(f)
             # Buffer the sample instead of seeking: archive-backed streams
@@ -1835,6 +1842,42 @@ class StreamingEventProcessor:
                         yield flattened
                 except Exception as exc:
                     self._note_skipped_record(csv_file, exc)
+                    continue
+
+    @marks_degraded("W3C")
+    def stream_w3c_events(self, log_file: str) -> Generator[dict, None, None]:
+        """Stream and flatten events from a W3C extended log file, one per row."""
+        filename = os.path.basename(log_file)
+        flatten = self._flatten_event  # Local reference
+        should_process = self._should_process_event  # Local reference
+
+        with open_maybe_compressed(
+            log_file,
+            "rt",
+            encoding=self._text_encoding(),
+            password=self.archive_password,
+            errors="surrogateescape",
+        ) as f:
+            self._track_input(f)
+            # No row can be read before a #Fields: line has named its columns
+            columns = w3c.Columns("#Fields:")
+            for number, line in enumerate(f, 1):
+                if line.startswith("#"):
+                    if line.startswith("#Fields:"):
+                        columns = w3c.Columns(line)
+                    continue
+                if not line.strip():
+                    continue
+                row = line.rstrip("\n")
+                try:
+                    event_dict = columns.event(row, number)
+                    if not should_process(event_dict):
+                        continue
+                    flattened = flatten(event_dict, filename, w3c.readable(row))
+                    if flattened:
+                        yield flattened
+                except Exception as exc:
+                    self._note_skipped_record(log_file, exc)
                     continue
 
     @marks_degraded("EVTXtract")

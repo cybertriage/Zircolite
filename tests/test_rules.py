@@ -823,6 +823,65 @@ level: high
         assert fold_breaks(value) == folded
 
 
+class TestPortablePatterns:
+    """RE2 and Python's re both check the patterns of Sigma rules, and each lacks a form of PCRE."""
+
+    @pytest.mark.parametrize(("pattern", "portable"), [
+        ("(?x)\n  # a pet\n  cat | dog  # or two [\n  s?", "cat|dogs?"),
+        ("(?ix) a b", "(?i)ab"),
+        ("(?xs)a . b", "(?s)a.b"),
+        (r"(?x) a\ b \# [ #] c", r"a\ b\#[ #]c"),
+        (r"(?x) []#] [^] ] [\] ] d", r"[]#][^] ][\] ]d"),
+        ("(?x)a\\\nb", "a\\\nb"),
+        ("(?x)a\u00a0b", "a\u00a0b"),
+        (r"\x{2028}|[\x{FF10}-\x{ff19}]", "\u2028|[\uff10-\uff19]"),
+        (r"\x{2e}\x{a}\x{ff}\x{100}", r"\x2e\x0a\xff" + "\u0100"),
+        (r"\\x{2}\\\x{2028}", r"\\x{2}\\" + "\u2028"),
+        (r"(?x) \x{2028} \x{23}", "\u2028\\x23"),
+        ("(?i)a b # c", "(?i)a b # c"),
+    ])
+    def test_portable_regex(self, pattern, portable):
+        from zircolite.rules import portable_regex
+
+        assert portable_regex(pattern) == portable
+
+    def test_every_pattern_of_a_rule_is_rewritten(self, tmp_path, test_logger):
+        """Alone, in a list, in a list of maps and in a filter, but not the text of other modifiers."""
+        from zircolite.sqlscan import scan_query
+
+        rule_file = tmp_path / "patterns.yml"
+        rule_file.write_text(r"""
+title: Patterns
+id: eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee
+logsource: {category: webserver}
+detection:
+  alone: {A|re: '(?x) o n e'}
+  listed: {B|re|i: ['(?x) t w o', 'three\x{2028}']}
+  maps:
+    - C|re: '(?x) f o u r'
+    - re|contains: '\x{41}'
+  condition: alone and listed and maps
+level: high
+---
+title: Not from the scanner
+logsource: {category: webserver}
+filter:
+  rules: [eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee]
+  scanner: {E|re: '(?x) f i v e'}
+  condition: not scanner
+""")
+        handler = RulesetHandler(
+            ruleset_config=RulesetConfig(ruleset=[str(rule_file)], pipeline=[]),
+            logger=test_logger,
+        )
+
+        [query] = handler.rulesets[0]["rule"]
+        assert sorted(scan_query(query).regex_patterns) == [
+            "(?i)three\u2028", "(?i)two", "five", "four", "one",
+        ]
+        assert "x{41}" in query
+
+
 @pytest.mark.requires_sigma
 class TestSigmaCorrelationConversion:
     """End-to-end conversion of multi-document Sigma rules with correlation."""

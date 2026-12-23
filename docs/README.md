@@ -5,8 +5,8 @@ database, turns each rule into an SQL query, and reports the events that match.
 
 ![How Zircolite works: logs are flattened into rows of an SQLite table, Sigma rules become SQL queries, and matching rows become detections](pics/how-it-works.svg)
 
-It reads Windows EVTX (binary, XML and JSON), Auditd, Sysmon for Linux, EVTXtract, CSV, XML
-and JSON, plain or compressed, and detects the format on its own.
+It reads Windows EVTX (binary, XML and JSON), Auditd, Sysmon for Linux, IIS (W3C), EVTXtract,
+CSV, XML and JSON, plain or compressed, and detects the format on its own.
 
 ## Quick start
 

@@ -125,7 +125,10 @@ lands in the column.
 conversion, an explicit pipeline, or a ruleset holding a correlation plan or a keyword rule,
 which run through the backend's runtime. Sigma YAML is parsed once with the safe C loader (the
 Python one without LibYAML) and passed to `SigmaCollection.from_dicts`, so every file
-merges before filters and cross-file references resolve.
+merges before filters and cross-file references resolve. pySigma refuses a rule there if RE2
+can't read one of its patterns, and a rule matches nothing if Python's `re` can't.
+`portable_regex` first rewrites the two forms of PCRE that only one of them reads: `(?x)`,
+for a pattern with blanks and comments, and characters by number, as in `\x{2028}`.
 
 **Analysis cache.** Normalising, scanning and planning the prefilter for each statement
 share one lexing pass. The command line keeps the results in the user's cache directory
@@ -646,6 +649,7 @@ All the logic lives in the `zircolite/` package. `zircolite.py` is a shim that c
 | `timeline.py`, `timeline_events.py` | Timeline presentation, event-to-rule joins, sorted runs and chronological export |
 | `formats.py` | Input format registry: flag, YAML value, extension, encoding, reader |
 | `extractor.py` | `EvtxExtractor`: log line or XML element → event dict |
+| `w3c.py` | Row of an IIS or HTTP.sys log → event dict, with the request's URL decoded |
 | `evtx_slices.py` | Slices of large EVTX files: the plan, the slice reader (see [Slices](#slices-of-large-evtx-files)) |
 | `config.py` | Dataclasses passed to the engine (`ProcessingConfig`, `ExtractorConfig`, …) |
 | `attack.py` | MITRE ATT&CK technique and tactic IDs from Sigma tags |
@@ -818,7 +822,8 @@ Keyword rules from pySigma's SQLite backend search a `_sigma_fulltext` column ho
 backend's `source-values-v1` text: every decoded scalar of the source event, dictionaries in
 key order, one value per line. `source_values`, compiled with the flattening
 kernel, builds it in `StreamingEventProcessor._flatten_event` before the event is flattened,
-and only when a loaded rule or correlation plan carries `fulltext` requirements. Every value
+and only when a loaded rule or correlation plan carries `fulltext` requirements. The source
+of a W3C event is its row, not the fields that the reader makes from it. Every value
 is then held twice, so ingestion slows and the database grows while keyword rules are
 loaded.
 

@@ -332,6 +332,31 @@ class TestUselessDefaults:
         assert load_field_mappings(str(shipped))["useless"] == [None]
 
 
+class TestShippedWebColumns:
+    """The columns of web server logs keep the hyphens that Sigma rules write."""
+
+    # Every column that IIS and HTTP.sys can write
+    COLUMNS = (
+        "date time s-sitename s-computername s-ip s-port cs-method cs-uri cs-uri-stem cs-uri-query "
+        "cs-username c-ip c-port cs-version cs(User-Agent) cs(Cookie) cs(Referer) cs-host sc-status "
+        "sc-substatus sc-win32-status sc-bytes cs-bytes time-taken streamid s-siteid s-reason "
+        "s-queuename X-Forwarded-For"
+    )
+
+    def test_every_column_has_its_sigma_name(self, tmp_path, test_logger):
+        source = tmp_path / "u_ex240115.log"
+        source.write_text(f"#Fields: {self.COLUMNS}\n" + " ".join("1" * len(self.COLUMNS.split())))
+        shipped = Path(__file__).parent.parent / "config" / "config.yaml"
+        core = ZircoliteCore(str(shipped), ProcessingConfig(no_output=True, disable_progress=True), logger=test_logger)
+        try:
+            core.run_streaming([str(source)], input_type="w3c")
+            stored = {row[1] for row in core.db_connection.execute("PRAGMA table_info(logs)")}
+        finally:
+            core.close()
+        expected = self.COLUMNS.lower().replace("(", "-").replace(")", "").split()
+        assert {*expected, "c-uri"} <= stored
+
+
 class TestShippedEcsColumns:
     """A column must not depend on the order of an event's keys."""
 

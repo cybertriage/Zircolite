@@ -202,8 +202,8 @@ python3 zircolite.py --events <logs> --ruleset <ruleset>
 ```
 
 - `--events` (`-e`, also spelled `--evtx`) takes a file or a directory. The format is
-  detected: EVTX, XML, JSON lines, JSON array, CSV, Auditd, Sysmon for Linux and EVTXtract,
-  plain or [compressed](#compressed-and-archived-logs).
+  detected: EVTX, XML, JSON lines, JSON array, CSV, IIS (W3C), Auditd, Sysmon for Linux and
+  EVTXtract, plain or [compressed](#compressed-and-archived-logs).
 - `--ruleset` (`-r`) takes a Zircolite ruleset (JSON) or native Sigma rules (a YAML file or
   a directory). Repeat it to use several. Without it, Zircolite uses
   `rules/rules_windows_merged.json`.
@@ -416,8 +416,9 @@ detection:
 
 When a loaded rule needs this, Zircolite keeps each event's original values in a private
 `_sigma_fulltext` column, one value per line, read before field mappings, exclusions,
-transforms and flattening. A word in an excluded or transformed value still matches. The
-column never reaches any output, and `--auto-index` skips it.
+transforms and flattening. A word in an excluded or transformed value still matches. For a
+[W3C log](#iis-and-httpsys) it keeps the row as logged. The column never reaches any output,
+and `--auto-index` skips it.
 
 - **When.** Only while a loaded ruleset has keyword rules. The shipped rulesets have none;
   they come from Sigma YAML passed to `-r`, or from a ruleset converted with keyword support.
@@ -503,6 +504,7 @@ Auto-detected timestamp field: UtcTime
 | Auditd | `type=XXXX msg=audit(...)`, or a JSON `type` field with an auditd value | `timestamp` |
 | ECS / Elastic | `@timestamp` or `event.module` | `@timestamp` |
 | EVTXtract output | "Found at offset", "Record number" | `SystemTime` |
+| IIS and HTTP.sys (W3C) | The `#Fields:` line that names the columns | `timestamp` |
 | Saved database | SQLite magic bytes | — |
 | CSV | The `.csv` or `.tsv` extension, or one delimiter used alike on the first lines; `Channel` and `EventID` headers mark Windows events | Detected |
 | Other JSON, JSON lines or XML | Field scan with a regex fallback | Detected |
@@ -585,6 +587,41 @@ detected. Read CSV with `--csv-input`, and add `-LE` for files that are not UTF-
 is the *output* option.
 
 An empty cell is an absent field, so `Field: null` matches it and `Field: ''` does not.
+
+### IIS and HTTP.sys
+
+`--w3c-input` reads the W3C extended logs of IIS, and the HTTPERR logs in which HTTP.sys
+records the requests that never reached IIS. Each row is one event, with the columns that
+the `#Fields:` line above it names:
+
+- Names are written as in Sigma rules: in lower case, with `cs-user-agent` for
+  `cs(User-Agent)`. Status codes, ports, sizes and the time taken are numbers, and `-` is an
+  absent field.
+- `timestamp` is the date and the time in one field, in UTC. To filter by time, add
+  `--timefield timestamp` to `--w3c-input`; detection sets it by itself.
+- `LineNumber` is the line of the row in its file, and `IISLogType` is `IIS` or `HTTPERR`.
+- The text is UTF-8, and bytes that are not UTF-8 are read as Windows-1252. `-LE` names
+  another code page.
+- A row with more or fewer values than there are columns is skipped, and the file counts as
+  read in part.
+
+One file can be requested under many spellings. These fields undo them, under the names that
+the [IIS Sigma rules](https://github.com/Yamato-Security/iis-sigma-rules) use:
+
+| Field | Contents |
+|-------|----------|
+| `c-uri` | The path and the query as logged, joined by `?` |
+| `IISDecodedURI`, `IISDecodedPath` | `c-uri` and the path, with `%27`, `%2527` and `%u0027` decoded and `+` as a space |
+| `IISCanonicalPath` | The decoded path in lower case, without what Windows and ASP.NET ignore: session IDs, `;` parameters, `::$DATA`, repeated slashes, and dots or spaces after a name |
+| `IISRecoveredPath` | The decoded path, if its UTF-8 was taken for Windows-1252 |
+| `IISAnsiControlPath` | The decoded path, if it has the byte 0x85, read as the line end U+0085 |
+
+Four of those rules also need `IISUsernameDash` or `IISLogScope`. The reader doesn't add
+these fields, so the four never match.
+
+A `%00` stays in the decoded fields as the character NUL, which some rules look for.
+SQLite reads text only up to there for `contains` and `endswith`, so test these fields with
+`re`.
 
 ### Compressed and archived logs
 
@@ -912,7 +949,7 @@ changes nothing: the keys that act merely by being named (`output.file`,
 `processing.time_field`, `rules.timestamp_format`) ship commented out.
 
 - `input.format` accepts `evtx`, `json`, `json_array`, `xml`, `csv`, `sysmon_linux`,
-  `auditd`, `evtxtract` and `sqlite` (`-D`).
+  `auditd`, `evtxtract`, `w3c` and `sqlite` (`-D`).
 - Quote `rule_prefilter: 'off'`: YAML reads a bare `off` as `false`.
 - `parallel.min_workers` (default 1) and `parallel.adaptive` (default `true`) exist only in
   the file.
@@ -1006,6 +1043,7 @@ compatibility:
 | `-x`, `--xml-input` | XML | `.xml` |
 | `--evtxtract-input` | EVTXtract output | `.log` |
 | `--csv-input` | CSV | `.csv`, `.tsv` |
+| `--w3c-input` | IIS and HTTP.sys logs (W3C) | `.log` |
 
 Directories are searched for these extensions plain and as `.gz`, `.bz2`, `.zip` and `.7z`
 (databases plain only). `--fileext` or `--file-pattern` replaces them.
@@ -1072,7 +1110,7 @@ settings for the runs that write one.
 | Option | Description |
 |--------|-------------|
 | `-c`, `--config` | Field configuration file, YAML or JSON (default `config/config.yaml`) |
-| `-LE`, `--logs-encoding` | Encoding of text-based inputs: Sysmon for Linux, Auditd, EVTXtract, CSV |
+| `-LE`, `--logs-encoding` | Encoding of text-based inputs: Sysmon for Linux, Auditd, EVTXtract, CSV, W3C |
 | `--timefield` | Timestamp column. Unset, it is detected, falling back to `SystemTime` |
 | `--strict` | Stop at the first malformed EVTX chunk instead of skipping it |
 | `--unified-db` | One database for all files, as cross-file correlation needs |

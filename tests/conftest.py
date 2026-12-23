@@ -491,6 +491,7 @@ def default_args_config():
         xml_input=False,
         evtxtract_input=False,
         csv_input=False,
+        w3c_input=False,
         logs_encoding=None,
         ruleset=["rules/rules_windows_merged.json"],
         save_ruleset=False,
