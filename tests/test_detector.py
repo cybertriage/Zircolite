@@ -718,6 +718,36 @@ class TestEvtxtractDetection:
 
 
 # =============================================================================
+# W3C Extended Log Detection Tests
+# =============================================================================
+
+class TestW3cDetection:
+    """Tests for the logs of IIS and HTTP.sys."""
+
+    @pytest.mark.parametrize("name", ["iis_sample.log", "httperr_sample.log"])
+    def test_detect_w3c_from_fixture(self, detector, name):
+        fixture = FIXTURES_DIR / name
+        assert fixture.exists(), f"missing tracked fixture {fixture}"
+        result = detector.detect(fixture)
+        assert (result.input_type, result.log_source) == ("w3c", "w3c")
+        assert result.confidence == "high"
+        assert result.timestamp_field == "timestamp"
+
+    def test_other_hash_lines_are_not_w3c(self, detector, tmp_path):
+        """Zeek names its columns on a #fields line too."""
+        f = tmp_path / "conn.log"
+        f.write_text("#separator \\x09\n#path\tconn\n#fields\tts\tuid\n1705312800.1\tCx1\n")
+        assert detector.detect(f).input_type != "w3c"
+
+    def test_requests_cannot_pass_for_sysmon_events(self, detector, tmp_path):
+        """Whoever sends a request chooses the text that IIS logs."""
+        agent = "<Event><EventID>1</EventID><UtcTime>x</UtcTime></Event>"
+        f = tmp_path / "u_ex240115.log"
+        f.write_text("#Fields: date time cs(User-Agent)\n" + f"2024-01-15 10:00:00 {agent}\n" * 2)
+        assert detector.detect(f).input_type == "w3c"
+
+
+# =============================================================================
 # Generic JSON Detection Tests
 # =============================================================================
 

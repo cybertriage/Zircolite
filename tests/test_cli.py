@@ -5400,6 +5400,7 @@ def test_autodetected_directory_processes_equivalent_json_files(tmp_path, second
     ({'csv_input': True}, {'a.csv', 'b.tsv', 'c.TSV.BZ2'}),
     ({'xml_input': True}, {'a.xml', 'b.XML.GZ'}),
     ({'auditd_input': True}, {'a.log', 'b.LOG.BZ2'}),
+    ({'w3c_input': True}, {'a.log', 'b.LOG.GZ'}),
 ])
 def test_default_discovery_includes_format_aliases_and_compression(tmp_path, format_flags, names):
     for name in names | {'ignored.txt', 'ignored.log.1'}:

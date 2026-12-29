@@ -37,8 +37,9 @@ enabled_transforms:
 ```
 
 `--transform-category` respects each transform's `source_condition`; `--all-transforms`
-ignores it, and the two cannot be combined. No shipped transform lists `xml_input` or
-`csv_input`, so on XML and CSV input only `--all-transforms` enables them.
+ignores it, and the two cannot be combined. No shipped transform lists `xml_input`,
+`csv_input` or `w3c_input`, so on XML, CSV and W3C input only `--all-transforms` enables
+them.
 
 ### Defining a transform
 
@@ -65,7 +66,7 @@ transforms:
 | `file` | A `.py` file, relative to `transforms_dir`, with `type: python_file` |
 | `alias` | `true` writes to a new field; `false` replaces the value |
 | `alias_name` | The new field's name, with `alias: true` |
-| `source_condition` | Input types it applies to: `evtx_input`, `json_input`, `json_array_input`, `xml_input`, `csv_input`, `sysmon_linux_input`, `auditd_input`, `evtxtract_input`. `db_input` is accepted and never applies: a saved database was transformed by the run that built it |
+| `source_condition` | Input types it applies to: `evtx_input`, `json_input`, `json_array_input`, `xml_input`, `csv_input`, `sysmon_linux_input`, `auditd_input`, `evtxtract_input`, `w3c_input`. `db_input` is accepted and never applies: a saved database was transformed by the run that built it |
 | `enabled` | Whether it runs, when the file has no `enabled_transforms` list. The shipped one has a list, which decides alone |
 
 `transforms_dir` defaults to `transforms/` beside the config file: `config/transforms/` for
@@ -450,7 +451,7 @@ The filter is off:
 
 - with `--no-event-filter`, `event_filter.enabled: false`, `--package` or an all-events
   timeline (the default scope of `--timeline`);
-- for Sysmon for Linux and Auditd input, unless `event_filter.filter_all_sources` is set;
+- for Sysmon for Linux, Auditd and W3C input, unless `event_filter.filter_all_sources` is set;
 - while a correlation rule is loaded, since absence conditions and observation windows need
   every event;
 - when a mapping, alias or active transform can rewrite Channel or EventID (the log says
@@ -474,7 +475,7 @@ event_filter:
     - EventID
     - winlog.event_id
     # … seven more
-  filter_all_sources: false     # true: filter Sysmon for Linux and Auditd too
+  filter_all_sources: false     # true: filter Sysmon for Linux, Auditd and W3C too
 ```
 
 How the bounds are read from rule SQL is in

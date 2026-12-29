@@ -1,0 +1,6 @@
+#Software: Microsoft HTTP API 2.0
+#Version: 1.0
+#Date: 2024-01-15 10:02:11
+#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri streamid sc-status s-siteid s-reason s-queuename
+2024-01-15 10:02:11 203.0.113.5 51514 192.0.2.10 443 HTTP/1.1 GET /..%255c..%255cwindows/win.ini?x=1 - 400 - URL -
+2024-01-15 10:04:40 198.51.100.7 50122 192.0.2.10 443 - - - - - - Timer_ConnectionIdle -

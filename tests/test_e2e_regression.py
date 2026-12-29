@@ -60,6 +60,8 @@ FORMAT_FIXTURES = [
     ("auditd", "audit_enriched_sample.log", ["-AU"]),
     ("sysmon_linux", "sysmon_linux_sample.log", ["-S"]),
     ("evtxtract", "evtxtract_sample.log", ["--evtxtract-input"]),
+    ("w3c", "iis_sample.log", ["--w3c-input"]),
+    ("w3c", "httperr_sample.log", ["--w3c-input"]),
     ("sqlite", "sample_bitsadmin.db", ["-D"]),
 ]
 
@@ -156,6 +158,102 @@ class TestFormatParity:
 
         detections = run_zircolite(tmp_path, source, ["--json-array-input"])
         assert sum(len(d["matches"]) for d in detections) > 0
+
+
+class TestWebServerRules:
+    """Sigma rules for web servers, run as they are on the logs of IIS."""
+
+    RULES = """\
+title: Scanner that made the server fail
+logsource: {category: webserver}
+detection:
+    selection: {cs-user-agent|startswith: sqlmap/, sc-status|gte: 500}
+    condition: selection
+level: high
+---
+title: Quote behind two encodings
+logsource: {category: webserver}
+detection:
+    selection: {IISDecodedURI|contains: "=1' OR "}
+    condition: selection
+level: high
+---
+title: Config file under another name
+logsource: {category: webserver}
+detection:
+    selection: {IISCanonicalPath: /shop/web.config}
+    condition: selection
+level: high
+---
+title: Anonymous request from the shop's network
+logsource: {category: webserver}
+detection:
+    selection: {cs-username: null, c-ip|cidr: 198.51.100.0/24, IISLogType: IIS}
+    condition: selection
+level: low
+---
+title: Traversal that never reached IIS
+logsource: {category: webserver}
+detection:
+    selection: {IISLogType: HTTPERR, IISDecodedPath|contains: '..\\', cs-uri-query: x=1}
+    condition: selection
+level: medium
+---
+title: Quote and a condition, in a pattern with comments
+logsource: {category: webserver}
+detection:
+    selection:
+        IISDecodedURI|re: |
+            (?ix)
+            ['\\x{2019}]   # a straight or a typographic quote
+            \\s+ or \\s
+    condition: selection
+level: high
+---
+title: Two encodings, looked for in the whole row
+logsource: {category: webserver}
+detection:
+    keywords: ['%2527+OR+']
+    condition: keywords
+level: high
+"""
+    HITS: ClassVar[dict] = {
+        "Scanner that made the server fail": [("iis_sample.log", 6)],
+        "Quote behind two encodings": [("iis_sample.log", 6)],
+        "Config file under another name": [("iis_sample.log", 7)],
+        "Anonymous request from the shop's network": [("iis_sample.log", 5), ("iis_sample.log", 13)],
+        "Traversal that never reached IIS": [("httperr_sample.log", 5)],
+        "Quote and a condition, in a pattern with comments": [("iis_sample.log", 6)],
+        "Two encodings, looked for in the whole row": [("iis_sample.log", 6)],
+    }
+
+    def _hits(self, tmp_path, *flags):
+        logs = tmp_path / "logs"
+        logs.mkdir()
+        for name in ("iis_sample.log", "httperr_sample.log"):
+            (logs / name).write_bytes((FIXTURES / name).read_bytes())
+        rules = tmp_path / "rules.yml"
+        rules.write_text(self.RULES)
+        hits = {}
+        for detection in run_zircolite(tmp_path, logs, flags, extra=["-r", str(rules)]):
+            hits.setdefault(detection["title"], []).extend(
+                (match["OriginalLogfile"], match["LineNumber"]) for match in detection["matches"]
+            )
+        assert hits.pop("Any event")
+        return {title: sorted(found) for title, found in hits.items()}
+
+    @pytest.mark.requires_sigma
+    @pytest.mark.parametrize("mode", [
+        ["--no-parallel"], ["--unified-db"], ["--executor", "process"],
+    ], ids=["per-file", "unified", "process"])
+    def test_every_rule_finds_its_request(self, tmp_path, mode):
+        assert self._hits(tmp_path, "--w3c-input", "--no-auto-mode", *mode) == self.HITS
+
+    @pytest.mark.requires_sigma
+    def test_format_and_time_are_detected(self, tmp_path):
+        """Without a flag, and with the time field that detection finds."""
+        hits = self._hits(tmp_path, "--fileext", "log", "--after", "2024-01-15T10:30:00")
+        assert hits == {"Anonymous request from the shop's network": [("iis_sample.log", 13)]}
 
 
 class TestProcessingModeEquivalence:

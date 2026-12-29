@@ -2991,6 +2991,76 @@ class TestStreamingCsvDelimiter:
         assert events[0]["Computer"] == "héte"
 
 
+class TestStreamingW3c:
+    """W3C extended logs give one event per row, under the columns named above it."""
+
+    FIELDS = b"#Fields: date time cs-uri-stem sc-status\n"
+
+    @pytest.fixture
+    def read(self, tmp_path, test_logger, default_args_config):
+        default_args_config.w3c_input = True
+        shipped = Path(__file__).parent.parent / "config" / "config.yaml"
+
+        def _read(content, name="u_ex240115.log"):
+            source = tmp_path / name
+            source.write_bytes(content)
+            processor = StreamingEventProcessor(
+                config_file=str(shipped), args_config=default_args_config, logger=test_logger
+            )
+            return list(processor.stream_w3c_events(str(source))), processor.ingest_degraded
+
+        return _read
+
+    def test_columns_can_change_partway(self, read):
+        events, degraded = read(
+            b"#Software: Microsoft Internet Information Services 10.0\n" + self.FIELDS
+            + b"2024-01-15 10:00:00 /a 200\n\n"
+            b"#Date: 2024-01-15 11:00:00\n#Fields: cs-method cs-uri-stem\nGET /b\n"
+        )
+        assert [(e["LineNumber"], e["cs-uri-stem"], e.get("sc-status"), e.get("cs-method"))
+                for e in events] == [(3, "/a", 200, None), (7, "/b", None, "GET")]
+        assert events[0]["timestamp"] == "2024-01-15 10:00:00"
+        assert events[0]["OriginalLogfile"] == "u_ex240115.log"
+        assert degraded is False
+
+    def test_row_cut_short_is_skipped_and_reported(self, read):
+        """The last row of a log that was copied while IIS was writing it."""
+        events, degraded = read(self.FIELDS + b"2024-01-15 10:00:00 /a 200\n2024-01-15 10:0")
+        assert [e["cs-uri-stem"] for e in events] == ["/a"]
+        assert degraded is True
+
+    def test_rows_before_any_columns_are_reported(self, read):
+        assert read(b"2024-01-15 10:00:00 /a 200\n") == ([], True)
+
+    def test_log_without_rows_is_complete(self, read):
+        assert read(self.FIELDS) == ([], False)
+
+    def test_compressed_log(self, read):
+        content = gzip.compress(self.FIELDS + b"2024-01-15 10:00:00 /a 200\n")
+        events, _ = read(content, "u_ex240115.log.gz")
+        assert [e["sc-status"] for e in events] == [200]
+
+    def test_utf8_and_ansi_rows(self, read):
+        events, degraded = read(
+            b"\xef\xbb\xbf" + self.FIELDS
+            + b"2024-01-15 10:00:00 /caf\xc3\xa9 200\n2024-01-15 10:00:01 /caf\xe9 200\r\n"
+        )
+        assert [e["cs-uri-stem"] for e in events] == ["/café", "/café"]
+        assert degraded is False
+
+    def test_logs_encoding_is_honoured(self, read, default_args_config):
+        default_args_config.logs_encoding = "cp932"
+        events, _ = read(self.FIELDS + "2024-01-15 10:00:00 /日本 200\n".encode("cp932"))
+        assert events[0]["cs-uri-stem"] == "/日本"
+
+    @pytest.mark.parametrize("character", ["\x0b", "\x0c", "\x1c", "\x85", "\u2028", "\u2029"])
+    def test_line_ends_of_other_programs_stay_in_the_value(self, read, character):
+        """str.splitlines() would cut the row there."""
+        events, degraded = read(self.FIELDS + f"2024-01-15 10:00:00 /a{character}b 200\n".encode())
+        assert [e["cs-uri-stem"] for e in events] == [f"/a{character}b"]
+        assert degraded is False
+
+
 class TestStreamingDecodeTolerance:
     """One undecodable byte must not cost the whole file."""
 
@@ -3484,6 +3554,7 @@ class TestIngestDegradation:
             ("stream_json_events", "absent.json"),
             ("stream_json_array_chunked", "absent.json"),
             ("stream_csv_events", "absent.csv"),
+            ("stream_w3c_events", "absent.log"),
         ],
     )
     def test_every_reader_marks_an_unreadable_source(

@@ -28,6 +28,7 @@ input:
   #   auditd        Linux auditd logs
   #   csv           CSV, with the delimiter sniffed from the first lines
   #   evtxtract     EVTXtract recovery output
+  #   w3c           W3C extended logs of IIS and HTTP.sys
   #   evtx          Windows Event Log files (default)
   format: evtx
 
@@ -49,7 +50,7 @@ input:
   avoid: null  # Example: ["backup", "old"]
 
   # Encoding for the formats read as text (Sysmon for Linux, Auditd,
-  # EVTXtract, CSV). null uses the per-format default. XML always uses the
+  # EVTXtract, CSV, W3C). null uses the per-format default. XML always uses the
   # encoding declared in the document, and JSON is always read as UTF-8.
   encoding: null  # Example: ISO-8859-1
 

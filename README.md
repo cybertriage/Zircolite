@@ -14,8 +14,8 @@ offline, in one command.
 ![A Zircolite run in a terminal: the banner, the rules loading, a table of twelve high-severity detections, the run summary and the ATT&CK coverage](pics/Zircolite-v4-cli.webp)
 
 - **Many log formats**, detected automatically: Windows EVTX (binary, XML, JSON), Auditd,
-  Sysmon for Linux, EVTXtract, CSV, XML and JSON, plain or in gzip, bzip2, ZIP and 7-Zip
-  archives.
+  Sysmon for Linux, IIS (W3C), EVTXtract, CSV, XML and JSON, plain or in gzip, bzip2, ZIP and
+  7-Zip archives.
 - **Sigma rules as they are**: native YAML converted with pySigma, or the ready-made
   rulesets in `rules/`. Correlation rules included.
 - **Fast**: a compiled flattening kernel, parallel workers and rule prefiltering; see the

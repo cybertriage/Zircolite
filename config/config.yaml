@@ -520,6 +520,36 @@ mappings:
   winlog.event_data.IpAddress: IpAddress
   winlog.event_data.IpPort: IpPort
 
+  # Columns of IIS and HTTP.sys logs, named as Sigma rules name them. A name
+  # without an entry here loses its hyphens.
+  c-ip: c-ip
+  c-port: c-port
+  c-uri: c-uri
+  cs-bytes: cs-bytes
+  cs-cookie: cs-cookie
+  cs-host: cs-host
+  cs-method: cs-method
+  cs-referer: cs-referer
+  cs-uri: cs-uri
+  cs-uri-query: cs-uri-query
+  cs-uri-stem: cs-uri-stem
+  cs-user-agent: cs-user-agent
+  cs-username: cs-username
+  cs-version: cs-version
+  s-computername: s-computername
+  s-ip: s-ip
+  s-port: s-port
+  s-queuename: s-queuename
+  s-reason: s-reason
+  s-siteid: s-siteid
+  s-sitename: s-sitename
+  sc-bytes: sc-bytes
+  sc-status: sc-status
+  sc-substatus: sc-substatus
+  sc-win32-status: sc-win32-status
+  time-taken: time-taken
+  x-forwarded-for: x-forwarded-for
+
 # -----------------------------------------------------------------------------
 # FIELD ALIASES
 # -----------------------------------------------------------------------------
